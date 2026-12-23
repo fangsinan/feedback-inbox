@@ -1,0 +1,72 @@
+{
+  "manifestVersion": 2,
+  "id": "feedback-inbox",
+  "name": "Feedback Inbox",
+  "version": "0.1.0",
+  "description": "Collect, triage and track frontend feedback (bugs / tasks) as dated Markdown files, with optional webhook intake and one-click bot hand-off.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "feedback-inbox",
+        "title": "Feedback Inbox",
+        "icon": "bug",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "feedback-inbox.refresh",
+        "title": "Feedback Inbox：刷新统计",
+        "when": "global"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "feedback-status",
+        "icon": "bug",
+        "text": "Feedback Inbox",
+        "tooltip": "未处理的前端反馈",
+        "command": "feedback-inbox.refresh"
+      }
+    ],
+    "settings": [
+      {
+        "key": "docsDir",
+        "title": "反馈记录目录",
+        "description": "反馈 Markdown 存放目录（支持按 YYYY-MM-DD 分子目录）",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "webhookUrl",
+        "title": "Webhook 地址",
+        "description": "可选：反馈 webhook 的完整 URL，用于在面板里显示调用示例",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "bot",
+        "title": "处理 Bot（可选）",
+        "description": "留空时使用当前 Bot；点排查 / 修复时会把任务发给该 Bot",
+        "type": "string",
+        "default": ""
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "license": "MIT"
+}
