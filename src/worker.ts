@@ -77,8 +77,41 @@ async function botSetting(orca: OrcaWorkerApi): Promise<string> {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-function currentBot(): string {
-  return (process.env.ORCA_BOT_NAME || process.env.ORCA_BOT || '').trim()
+let cachedCurrentBot: { name: string; at: number } | null = null
+
+async function detectCurrentBot(): Promise<string> {
+  const env = (process.env.ORCA_BOT_NAME || process.env.ORCA_BOT || '').trim()
+  if (env) return env
+  try {
+    const out = await runOrca(['bot', 'chats', '--json'])
+    const parsed = JSON.parse(out) as { result?: { bot?: unknown } }
+    if (typeof parsed.result?.bot === 'string' && parsed.result.bot.trim()) return parsed.result.bot.trim()
+  } catch {
+    // not running inside a bot chat
+  }
+  if (cachedCurrentBot && Date.now() - cachedCurrentBot.at < 15000) return cachedCurrentBot.name
+  try {
+    const listOut = await runOrca(['bot', 'list', '--json'])
+    const parsed = JSON.parse(listOut) as { result?: { bots?: Array<{ name?: unknown }> } }
+    const names = (parsed.result?.bots ?? []).map((b) => String(b.name ?? '')).filter(Boolean)
+    let best = { name: '', ts: -1 }
+    for (const name of names) {
+      try {
+        const chatsOut = await runOrca(['bot', 'chats', '--json', '--bot', name])
+        const chats = (JSON.parse(chatsOut) as { result?: { chats?: Array<{ lastActivityAt?: unknown }> } }).result?.chats ?? []
+        for (const chat of chats) {
+          const ts = Number(chat.lastActivityAt ?? 0)
+          if (ts > best.ts) best = { name, ts }
+        }
+      } catch {
+        // skip this bot
+      }
+    }
+    cachedCurrentBot = { name: best.name, at: Date.now() }
+    return best.name
+  } catch {
+    return ''
+  }
 }
 
 function field(content: string, name: string): string {
@@ -413,7 +446,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     docsDir: await docsDir(orca),
     webhookUrl: await webhookUrl(orca),
     bot: await botSetting(orca),
-    currentBot: currentBot()
+    currentBot: await detectCurrentBot()
   }))
 
   orca.panels.handle('feedback.saveSettings', async (input) => {
@@ -427,7 +460,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await orca.settings.set('bot', next.bot)
     const { items, counts } = await refresh()
     orca.panels.post('feedback.changed', { items, counts })
-    return { ...next, currentBot: currentBot() }
+    return { ...next, currentBot: await detectCurrentBot() }
   })
 
   orca.panels.handle('feedback.startWork', async ({ id, mode, bot }) => {
@@ -436,7 +469,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const titleMatch = content.match(/^#\s+(.*)$/m)
     const title = titleMatch ? titleMatch[1].trim() : id.replace(/\.md$/, '')
     const subject = mode === 'repro' ? `复现排查：${title}` : `修复：${title}`
-    const botName = bot?.trim() || (await botSetting(orca)) || currentBot()
+    const botName = bot?.trim() || (await botSetting(orca)) || (await detectCurrentBot())
     if (!botName) {
       throw Object.assign(new Error('没有可用的处理 Bot，请先在「设置」里选择处理 Bot'), { code: 'invalid_params' })
     }
