@@ -257,6 +257,7 @@ function statusTone(status: string) {
 
 function DetailView({ item }: { item: FeedbackItem }) {
   const content = read(detail)
+  const hasBot = botAvailable(read(settings), read(sBot))
   const currentStatus = read(items)?.find((i) => i.id === item.id)?.status ?? item.status
   return (
     <Stack gap="md">
@@ -287,13 +288,18 @@ function DetailView({ item }: { item: FeedbackItem }) {
         </Row>
       </Stack>
       <Row gap="xs" wrap>
-        <Button size="sm" variant="outline" icon="search" disabled={read(working)} onPress={() => void startWork(item.id, 'repro')}>
+        <Button size="sm" variant="outline" icon="search" disabled={read(working) || !hasBot} onPress={() => void startWork(item.id, 'repro')}>
           复现并排查
         </Button>
-        <Button size="sm" tone="accent" icon="wrench" disabled={read(working)} onPress={() => void startWork(item.id, 'fix')}>
+        <Button size="sm" tone="accent" icon="wrench" disabled={read(working) || !hasBot} onPress={() => void startWork(item.id, 'fix')}>
           修复
         </Button>
       </Row>
+      {!hasBot ? (
+        <Text size="xs" tone="warning">
+          没有可用的处理 Bot，请先在「设置」里选择处理 Bot
+        </Text>
+      ) : null}
       {read(workMessage) ? (
         <Text size="xs" tone="accent">
           {read(workMessage)}
@@ -318,6 +324,7 @@ function toggleAllChecked(ids: string[], checked: boolean): void {
 
 function ListView() {
   const all = read(items)
+  const hasBot = botAvailable(read(settings), read(sBot))
   const category = read(categoryFilter)
   const status = read(statusFilter)
   const date = read(dateFilter)
@@ -446,10 +453,10 @@ function ListView() {
           {checked.length > 0 ? (
             <Row gap="xs" wrap align="center">
               <Badge tone="accent">{`已选 ${checked.length} 条`}</Badge>
-              <Button size="xs" variant="outline" icon="search" disabled={read(working)} onPress={() => void batchStartWork('repro')}>
+              <Button size="xs" variant="outline" icon="search" disabled={read(working) || !hasBot} onPress={() => void batchStartWork('repro')}>
                 批量排查
               </Button>
-              <Button size="xs" variant="outline" tone="accent" icon="wrench" disabled={read(working)} onPress={() => void batchStartWork('fix')}>
+              <Button size="xs" variant="outline" tone="accent" icon="wrench" disabled={read(working) || !hasBot} onPress={() => void batchStartWork('fix')}>
                 批量修复
               </Button>
               {STATUSES.map((s) => (
@@ -484,10 +491,10 @@ function ListView() {
                 onChange={(value) => toggleChecked(item.id, value)}
               />
               <Row gap="xs" align="center">
-                <Button size="xs" variant="ghost" icon="search" disabled={read(working)} onPress={() => void startWork(item.id, 'repro')}>
+                <Button size="xs" variant="ghost" icon="search" disabled={read(working) || !hasBot} onPress={() => void startWork(item.id, 'repro')}>
                   排查
                 </Button>
-                <Button size="xs" variant="ghost" tone="accent" icon="wrench" disabled={read(working)} onPress={() => void startWork(item.id, 'fix')}>
+                <Button size="xs" variant="ghost" tone="accent" icon="wrench" disabled={read(working) || !hasBot} onPress={() => void startWork(item.id, 'fix')}>
                   修复
                 </Button>
                 <Button size="xs" variant="ghost" icon="edit" onPress={() => openDetail(item)}>
@@ -611,9 +618,10 @@ function SettingsView() {
             size="xs"
             variant={read(sBot).trim() === '' ? 'outline' : 'ghost'}
             tone={read(sBot).trim() === '' ? 'accent' : undefined}
+            disabled={!info?.currentBot}
             onPress={() => set(sBot, '')}
           >
-            {`当前 bot（${info?.currentBot || '默认'}）`}
+            {`当前 bot（${info?.currentBot || '不可用，请选择下方 Bot'}）`}
           </Button>
           {read(bots).filter((name) => name !== (info?.currentBot || '')).map((name) => (
             <Button
@@ -641,7 +649,11 @@ function SettingsView() {
 }
 
 function selectedBotLabel(info: { bot: string; currentBot: string } | null, selected: string): string {
-  return selected.trim() || info?.currentBot || info?.bot || '当前 bot'
+  return selected.trim() || info?.bot || info?.currentBot || '未设置'
+}
+
+function botAvailable(info: { bot: string; currentBot: string } | null, selected: string): boolean {
+  return Boolean((selected.trim() || info?.bot || info?.currentBot || '').trim())
 }
 
 export default function Panel() {

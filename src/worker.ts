@@ -78,7 +78,7 @@ async function botSetting(orca: OrcaWorkerApi): Promise<string> {
 }
 
 function currentBot(): string {
-  return (process.env.ORCA_BOT_NAME || process.env.ORCA_BOT || '').trim() || 'bug修复'
+  return (process.env.ORCA_BOT_NAME || process.env.ORCA_BOT || '').trim()
 }
 
 function field(content: string, name: string): string {
@@ -437,6 +437,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const title = titleMatch ? titleMatch[1].trim() : id.replace(/\.md$/, '')
     const subject = mode === 'repro' ? `复现排查：${title}` : `修复：${title}`
     const botName = bot?.trim() || (await botSetting(orca)) || currentBot()
+    if (!botName) {
+      throw Object.assign(new Error('没有可用的处理 Bot，请先在「设置」里选择处理 Bot'), { code: 'invalid_params' })
+    }
     const body = `来自前端反馈插件（${id}）：\n\n${buildWorkerSpec(content, mode)}`
     const tmp = path.join(os.tmpdir(), `ff-${Date.now()}.md`)
     await fs.writeFile(tmp, body, 'utf8')
