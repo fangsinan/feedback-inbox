@@ -22,10 +22,10 @@ An Orca plugin (right-sidebar panel + trusted worker) for collecting, triaging a
 
 ```sh
 # from a GitHub repository
-orca plugin install <owner>/feedback-inbox
+orca plugin install fangsinan/feedback-inbox
 
 # or from a local clone
-git clone <repo-url> feedback-inbox
+git clone https://github.com/fangsinan/feedback-inbox.git feedback-inbox
 orca plugin install ./feedback-inbox
 ```
 
@@ -145,10 +145,10 @@ MIT — see [LICENSE](LICENSE).
 
 ```sh
 # 从 GitHub 仓库安装
-orca plugin install <owner>/feedback-inbox
+orca plugin install fangsinan/feedback-inbox
 
 # 或从本地目录安装
-git clone <repo-url> feedback-inbox
+git clone https://github.com/fangsinan/feedback-inbox.git feedback-inbox
 orca plugin install ./feedback-inbox
 ```
 
