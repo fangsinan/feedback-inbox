@@ -601,7 +601,7 @@ function SettingsView() {
     <Stack gap="md">
       <Input
         label="反馈记录目录"
-        placeholder="如 /path/to/docs/frontend-feedback"
+        placeholder="如 /path/to/docs/feedback-inbox"
         value={read(sDocsDir)}
         onChange={(v) => set(sDocsDir, v)}
       />

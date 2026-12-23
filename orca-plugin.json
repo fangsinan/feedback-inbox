@@ -3,7 +3,7 @@
   "id": "feedback-inbox",
   "name": "Feedback Inbox",
   "version": "0.1.0",
-  "description": "Collect, triage and track frontend feedback (bugs / tasks) as dated Markdown files, with optional webhook intake and one-click bot hand-off.",
+  "description": "Collect, triage and track frontend feedback (bugs / tasks) as dated Markdown files, with optional webhook intake and one-click bot hand-off. / 前端反馈：按日期用 Markdown 收集、分诊和跟踪 Bug 与任务，支持 webhook 接入和一键转交 Bot。",
   "engines": {
     "orca": ">=1.4.248"
   },
