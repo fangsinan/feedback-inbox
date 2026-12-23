@@ -3,13 +3,13 @@ import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
 
 const item = {
-  id: '2026-12-23/order-list-filter-500.md',
+  id: '2026-12-23/list-filter-500.md',
   date: '2026-12-23',
-  title: '订单列表接口筛选时报 500',
+  title: '列表接口筛选时报 500',
   category: 'Bug',
   status: '未处理',
   summary: '筛选时报 500',
-  endpoint: 'POST /order/list',
+  endpoint: 'POST /items/list',
   reporter: '张三',
   time: '2026-12-23T08:48:51.124Z',
   tag: '我的'
@@ -109,8 +109,8 @@ test('submits a new feedback', async () => {
   await view.select({ label: '视图' }, 'new')
   await view.settled()
   await view.type({ label: '标题' }, '缺少导出接口')
-  await view.type({ label: 'URL' }, 'https://test.example.com/order/export')
-  await view.type({ label: '请求参数' }, '{"status":"已完成"}')
+  await view.type({ label: 'URL' }, 'https://test.example.com/items/export')
+  await view.type({ label: '请求参数' }, '{"status":"open"}')
   await view.press({ role: 'button', text: '提交反馈' })
   await view.settled()
   assert.equal(submitted.length, 1)

@@ -36,12 +36,12 @@ After installing, open **Settings → Plugins → Feedback Inbox** and set at le
 ## Record format
 
 ```md
-# 订单列表接口筛选时报 500
+# 列表接口筛选时报 500
 
 - **类别**：Bug
 - **状态**：未处理
-- **一句话摘要**：`POST /order/list` 带 `status=已完成` 时返回 HTTP 500。
-- **涉及接口**：`POST /order/list`
+- **一句话摘要**：`POST /items/list` 带 `status=open` 时返回 HTTP 500。
+- **涉及接口**：`POST /items/list`
 - **标签**：我的
 - **来源**：前端反馈 webhook
 - **反馈时间**：2026-12-23T08:48:51.124Z
@@ -61,7 +61,7 @@ POST JSON to the webhook URL with `Content-Type: application/json`:
 ```bash
 curl -X POST '<webhook-url>' \
   -H 'Content-Type: application/json' \
-  -d '{"title":"订单列表接口筛选时报 500","url":"https://test.example.com/order/list","params":{"status":"已完成"},"response":"{}","error":"HTTP 500","env":"测试","reporter":"张三"}'
+  -d '{"title":"列表接口筛选时报 500","url":"https://api.example.com/items/list","params":{"status":"open"},"response":"{}","error":"HTTP 500","env":"测试","reporter":"张三"}'
 ```
 
 | Field | Required | Meaning |
@@ -83,8 +83,8 @@ If `<docsDir>/api-routes.md` exists, list your own routes in a Markdown table:
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/media/accounts/list` | ... |
-| POST | `/ads/orientation/delete` | ... |
+| GET | `/items/list` | ... |
+| POST | `/projects/delete` | ... |
 
 A feedback item whose method + path matches a row is tagged **我的**; a path not in the table is tagged **他人**; when the path cannot be determined (or the file is missing) it is **未知**. The tag filter defaults to **我的**.
 
@@ -159,12 +159,12 @@ orca plugin install ./feedback-inbox
 ## 记录格式
 
 ```md
-# 订单列表接口筛选时报 500
+# 列表接口筛选时报 500
 
 - **类别**：Bug
 - **状态**：未处理
-- **一句话摘要**：`POST /order/list` 带 `status=已完成` 时返回 HTTP 500。
-- **涉及接口**：`POST /order/list`
+- **一句话摘要**：`POST /items/list` 带 `status=open` 时返回 HTTP 500。
+- **涉及接口**：`POST /items/list`
 - **标签**：我的
 - **来源**：前端反馈 webhook
 - **反馈时间**：2026-12-23T08:48:51.124Z
@@ -184,7 +184,7 @@ POST JSON 到 webhook URL，请求头 `Content-Type: application/json`：
 ```bash
 curl -X POST '<webhook-url>' \
   -H 'Content-Type: application/json' \
-  -d '{"title":"订单列表接口筛选时报 500","url":"https://test.example.com/order/list","params":{"status":"已完成"},"response":"{}","error":"HTTP 500","env":"测试","reporter":"张三"}'
+  -d '{"title":"列表接口筛选时报 500","url":"https://api.example.com/items/list","params":{"status":"open"},"response":"{}","error":"HTTP 500","env":"测试","reporter":"张三"}'
 ```
 
 | 字段 | 必填 | 说明 |
@@ -206,8 +206,8 @@ curl -X POST '<webhook-url>' \
 
 | 方法 | 完整路径 | 说明 |
 | --- | --- | --- |
-| GET | `/media/accounts/list` | ... |
-| POST | `/ads/orientation/delete` | ... |
+| GET | `/items/list` | ... |
+| POST | `/projects/delete` | ... |
 
 反馈的方法 + 路径命中表内某行时标记为 **我的**；不在表内标记为 **他人**；无法确定路径（或文件不存在）时为 **未知**。标签筛选默认只看 **我的**。
 

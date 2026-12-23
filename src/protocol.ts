@@ -2,7 +2,7 @@
 export {}
 
 export type FeedbackItem = {
-  /** Relative path under docsDir, e.g. `2026-12-23/order-list-filter-500.md`. */
+  /** Relative path under docsDir, e.g. `2026-12-23/list-filter-500.md`. */
   id: string
   date: string
   title: string

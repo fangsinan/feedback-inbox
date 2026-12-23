@@ -5,12 +5,12 @@ import path from 'node:path'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as main from './worker'
 
-const SAMPLE = `# 订单列表接口筛选时报 500
+const SAMPLE = `# 列表接口筛选时报 500
 
 - **类别**：Bug
 - **状态**：未处理
-- **一句话摘要**：\`POST /order/list\` 筛选时报 500。
-- **涉及接口**：\`POST /order/list\`
+- **一句话摘要**：\`POST /items/list\` 筛选时报 500。
+- **涉及接口**：\`POST /items/list\`
 - **反馈人**：张三
 - **反馈时间**：2026-12-23T08:48:51.124Z
 
@@ -23,30 +23,30 @@ test('lists records, changes status and records a new feedback', async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ff-test-'))
   try {
     mkdirSync(path.join(dir, '2026-12-23'), { recursive: true })
-    writeFileSync(path.join(dir, '2026-12-23', 'order-list-filter-500.md'), SAMPLE, 'utf8')
+    writeFileSync(path.join(dir, '2026-12-23', 'list-filter-500.md'), SAMPLE, 'utf8')
 
     const host = mockHost({ settings: { docsDir: dir } })
     const worker = await mountWorker(main, { host })
 
     const listed = await worker.request('feedback.list')
     assert.equal(listed.items.length, 1)
-    assert.equal(listed.items[0].title, '订单列表接口筛选时报 500')
+    assert.equal(listed.items[0].title, '列表接口筛选时报 500')
     assert.equal(listed.items[0].category, 'Bug')
     assert.equal(listed.items[0].status, '未处理')
     assert.deepEqual(listed.counts, { openBugs: 1, openTasks: 0, total: 1 })
 
-    const read = await worker.request('feedback.read', { id: '2026-12-23/order-list-filter-500.md' })
+    const read = await worker.request('feedback.read', { id: '2026-12-23/list-filter-500.md' })
     assert.ok(read.content.includes('筛选取值后报错'))
 
-    await worker.request('feedback.setStatus', { id: '2026-12-23/order-list-filter-500.md', status: '已修复' })
-    const updated = readFileSync(path.join(dir, '2026-12-23', 'order-list-filter-500.md'), 'utf8')
+    await worker.request('feedback.setStatus', { id: '2026-12-23/list-filter-500.md', status: '已修复' })
+    const updated = readFileSync(path.join(dir, '2026-12-23', 'list-filter-500.md'), 'utf8')
     assert.ok(updated.includes('- **状态**：已修复'))
 
     const submitted = await worker.request('feedback.submit', {
       title: '缺少导出接口',
       category: 'task',
-      url: 'https://test.example.com/order/export',
-      params: '{"status":"已完成"}',
+      url: 'https://test.example.com/items/export',
+      params: '{"status":"open"}',
       response: '404 Not Found',
       error: 'no route',
       reporter: '李四',

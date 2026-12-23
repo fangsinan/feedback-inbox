@@ -540,7 +540,7 @@ function NewView() {
       : null
   return (
     <Stack gap="md">
-      <Input label="标题" placeholder="一句话标题，如：订单列表筛选时报 500" value={read(fTitle)} onChange={(v) => set(fTitle, v)} />
+      <Input label="标题" placeholder="一句话标题，如：列表筛选时报 500" value={read(fTitle)} onChange={(v) => set(fTitle, v)} />
       <Stack gap="xs">
         <Text size="xs" muted>类别</Text>
         <Row gap="xs" wrap>
@@ -562,7 +562,7 @@ function NewView() {
           </Button>
         </Row>
       </Stack>
-      <Input label="URL" placeholder="接口地址 / 页面地址，如 https://test.example.com/order/list" value={read(fUrl)} onChange={(v) => set(fUrl, v)} />
+      <Input label="URL" placeholder="接口地址 / 页面地址，如 https://api.example.com/items/list" value={read(fUrl)} onChange={(v) => set(fUrl, v)} />
       <Textarea label="请求参数" rows={3} placeholder="query / body / 示例 JSON" value={read(fParams)} onChange={(v) => set(fParams, v)} />
       <Textarea label="响应结果" rows={3} placeholder="接口返回内容 / 状态码" value={read(fResponse)} onChange={(v) => set(fResponse, v)} />
       <Textarea label="error message" rows={2} placeholder="报错原文 / 日志" value={read(fError)} onChange={(v) => set(fError, v)} />
