@@ -216,12 +216,13 @@ export function extractProbe(content: string, id: string): ProbeDraft {
   }
   // 3) 「- **请求参数**：...」行
   if (!body || body.trim() === '{}') {
-    const inline = content.match(/^- \*\*请求参数\*\*[：:]\s*(.*)$/m)
+    const inline = content.match(/^- \*\*请求参数\*\*[：:][ \t]*(.*)$/m)
     if (inline) {
       const raw = inline[1].trim().replace(/^`+|`+$/g, '')
-      if (raw && !/^(无|无参|none|-)$/i.test(raw)) body = raw
+      if (raw && /^([{\[]|.*=)/.test(raw)) body = raw
     }
   }
+  if (body.trim() === '{}' || body.trim() === 'null') body = ''
   if (!url) url = id.replace(/\.md$/, '')
   const headers = body ? '{"Content-Type":"application/json"}' : ''
   return { method, url, headers, body }
