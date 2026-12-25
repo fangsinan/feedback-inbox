@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   Code,
+  Collapsible,
   EmptyState,
   Heading,
   IconButton,
@@ -333,6 +334,34 @@ function statusTone(status: string) {
   return status === '已修复' ? ('success' as const) : status === '处理中' ? ('warning' as const) : ('neutral' as const)
 }
 
+function autoRows(text: string, min = 3, max = 20): number {
+  const lines = text.split('\n').length + 1
+  return Math.min(max, Math.max(min, lines))
+}
+
+function looksLikeHtml(text: string): boolean {
+  return /^\s*(<!doctype|<html|<head|<body|<div|<table|<p[ >]|<span|<h[1-6][ >])/i.test(text)
+}
+
+function htmlToText(raw: string): string {
+  return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|li|h[1-6]|table|section)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 function ProbeFields() {
   const result = read(probeResult)
   const pretty = (() => {
@@ -362,7 +391,7 @@ function ProbeFields() {
         </Row>
       </Stack>
       <Input label="URL" placeholder="https://api.example.com/items/list" value={read(probeUrl)} onChange={(v) => set(probeUrl, v)} />
-      <Textarea label="请求头（JSON，可选）" rows={2} placeholder='{"Authorization":"Bearer ..."}' value={read(probeHeaders)} onChange={(v) => set(probeHeaders, v)} />
+      <Textarea label="请求头（JSON，可选）" rows={autoRows(read(probeHeaders), 2)} placeholder='{"Authorization":"Bearer ..."}' value={read(probeHeaders)} onChange={(v) => set(probeHeaders, v)} />
       <Row gap="xs" wrap align="center">
         <Button size="xs" variant="outline" onPress={() => void savePresetHeaders()}>
           保存为预设请求头
@@ -378,7 +407,7 @@ function ProbeFields() {
       ) : null}
       <Textarea
         label={read(probeMethod) === 'GET' ? '请求参数（GET 会拼到 query）' : '请求体 / 参数'}
-        rows={3}
+        rows={autoRows(read(probeBody), 3)}
         placeholder='{"status":"open"}'
         value={read(probeBody)}
         onChange={(v) => set(probeBody, v)}
@@ -398,8 +427,19 @@ function ProbeFields() {
           <Row gap="xs" wrap align="center">
             <Badge tone={result.ok ? 'success' : 'danger'}>{`${result.status} ${result.statusText}`}</Badge>
             <Text size="xs" muted>{`${result.durationMs} ms`}</Text>
+            {looksLikeHtml(result.body) ? <Badge tone="accent">HTML</Badge> : null}
           </Row>
-          <Code block>{pretty || '（空响应）'}</Code>
+          {looksLikeHtml(result.body) ? (
+            <Stack gap="xs">
+              <Text size="xs" muted>响应内容（文本预览）</Text>
+              <Code block>{htmlToText(result.body) || '（空响应）'}</Code>
+              <Collapsible title="原始 HTML">
+                <Code block>{result.body}</Code>
+              </Collapsible>
+            </Stack>
+          ) : (
+            <Code block>{pretty || '（空响应）'}</Code>
+          )}
         </Stack>
       ) : null}
     </Stack>
@@ -728,9 +768,9 @@ function NewView() {
         </Row>
       </Stack>
       <Input label="URL" placeholder="接口地址 / 页面地址，如 https://api.example.com/items/list" value={read(fUrl)} onChange={(v) => set(fUrl, v)} />
-      <Textarea label="请求参数" rows={3} placeholder="query / body / 示例 JSON" value={read(fParams)} onChange={(v) => set(fParams, v)} />
-      <Textarea label="响应结果" rows={3} placeholder="接口返回内容 / 状态码" value={read(fResponse)} onChange={(v) => set(fResponse, v)} />
-      <Textarea label="error message" rows={2} placeholder="报错原文 / 日志" value={read(fError)} onChange={(v) => set(fError, v)} />
+      <Textarea label="请求参数" rows={autoRows(read(fParams), 3)} placeholder="query / body / 示例 JSON" value={read(fParams)} onChange={(v) => set(fParams, v)} />
+      <Textarea label="响应结果" rows={autoRows(read(fResponse), 3)} placeholder="接口返回内容 / 状态码" value={read(fResponse)} onChange={(v) => set(fResponse, v)} />
+      <Textarea label="error message" rows={autoRows(read(fError), 2)} placeholder="报错原文 / 日志" value={read(fError)} onChange={(v) => set(fError, v)} />
       <Row gap="sm">
         <Input label="反馈人" value={read(fReporter)} onChange={(v) => set(fReporter, v)} />
         <Input label="环境" placeholder="测试 / 预发 / 线上" value={read(fEnv)} onChange={(v) => set(fEnv, v)} />
@@ -778,7 +818,7 @@ function SettingsView() {
       />
       <Textarea
         label="预设请求头（JSON，接口测试自动带上）"
-        rows={2}
+        rows={autoRows(read(sDefaultHeaders), 2)}
         placeholder='{"Authorization":"Bearer ..."}'
         value={read(sDefaultHeaders)}
         onChange={(v) => set(sDefaultHeaders, v)}
