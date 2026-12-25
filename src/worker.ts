@@ -427,7 +427,79 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   orca.panels.handle('feedback.read', async ({ id }) => {
     const root = await requireDocsDir(orca)
     const content = await fs.readFile(resolveFile(root, id), 'utf8')
-    return { content }
+    return { content, probe: extractProbe(content, id) }
+  })
+
+  orca.panels.handle('feedback.probe', async (input) => {
+    const method = String(input?.method ?? '').toUpperCase()
+    if (method !== 'GET' && method !== 'POST') {
+      throw Object.assign(new Error('method must be GET or POST'), { code: 'invalid_params' })
+    }
+    const rawUrl = String(input?.url ?? '').trim()
+    let target: URL
+    try {
+      target = new URL(rawUrl)
+    } catch {
+      throw Object.assign(new Error('请输入完整 URL（http:// 或 https:// 开头）'), { code: 'invalid_params' })
+    }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      throw Object.assign(new Error('只支持 http / https URL'), { code: 'invalid_params' })
+    }
+    const headers: Record<string, string> = {}
+    const rawHeaders = String(input?.headers ?? '').trim()
+    if (rawHeaders) {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(rawHeaders)
+      } catch {
+        throw Object.assign(new Error('请求头需要是 JSON 对象，如 {"Authorization":"Bearer ..."}'), { code: 'invalid_params' })
+      }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) headers[k] = String(v)
+      }
+    }
+    const body = method === 'POST' ? String(input?.body ?? '') : undefined
+    const rawBody = String(input?.body ?? '').trim()
+    if (method === 'GET' && rawBody) {
+      try {
+        const parsed = JSON.parse(rawBody)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            target.searchParams.set(k, typeof v === 'string' ? v : JSON.stringify(v))
+          }
+        }
+      } catch {
+        // ignore non-JSON params for GET
+      }
+    }
+    if (body && !Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')) {
+      headers['Content-Type'] = 'application/json'
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15_000)
+    const started = Date.now()
+    try {
+      const response = await fetch(target.toString(), {
+        method,
+        headers,
+        body: body ? body : undefined,
+        signal: controller.signal
+      })
+      const text = await response.text()
+      return {
+        ok: response.ok,
+        status: response.status,
+        statusText: response.statusText,
+        durationMs: Date.now() - started,
+        headers: Object.fromEntries(response.headers.entries()),
+        body: text.slice(0, 20_000)
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      throw Object.assign(new Error(message.includes('aborted') ? '请求超时（15 秒）' : message), { code: 'action_failed' })
+    } finally {
+      clearTimeout(timer)
+    }
   })
 
   orca.panels.handle('feedback.setStatus', async ({ id, status }) => {
@@ -519,18 +591,38 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     docsDir: await docsDir(orca),
     webhookUrl: await webhookUrl(orca),
     bot: await botSetting(orca),
-    currentBot: await detectCurrentBot()
+    currentBot: await detectCurrentBot(),
+    defaultHeaders: await defaultHeadersSetting(orca)
   }))
+
+  orca.panels.handle('feedback.savePresetHeaders', async ({ headers }) => {
+    const value = String(headers ?? '').trim()
+    if (value) {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(value)
+      } catch {
+        throw Object.assign(new Error('预设请求头需要是 JSON 对象，如 {"Authorization":"Bearer ..."}'), { code: 'invalid_params' })
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw Object.assign(new Error('预设请求头需要是 JSON 对象'), { code: 'invalid_params' })
+      }
+    }
+    await orca.settings.set('defaultHeaders', value)
+    return { defaultHeaders: value }
+  })
 
   orca.panels.handle('feedback.saveSettings', async (input) => {
     const next = {
       docsDir: (input?.docsDir ?? '').trim(),
       webhookUrl: (input?.webhookUrl ?? '').trim(),
-      bot: (input?.bot ?? '').trim()
+      bot: (input?.bot ?? '').trim(),
+      defaultHeaders: (input?.defaultHeaders ?? '').trim()
     }
     await orca.settings.set('docsDir', next.docsDir)
     await orca.settings.set('webhookUrl', next.webhookUrl)
     await orca.settings.set('bot', next.bot)
+    await orca.settings.set('defaultHeaders', next.defaultHeaders)
     const { items, counts } = await refresh()
     orca.panels.post('feedback.changed', { items, counts })
     return { ...next, currentBot: await detectCurrentBot() }

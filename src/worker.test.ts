@@ -37,6 +37,8 @@ test('lists records, changes status and records a new feedback', async () => {
 
     const read = await worker.request('feedback.read', { id: '2026-12-23/list-filter-500.md' })
     assert.ok(read.content.includes('筛选取值后报错'))
+    assert.equal(read.probe.url, '/items/list')
+    assert.equal(read.probe.method, 'POST')
 
     await worker.request('feedback.setStatus', { id: '2026-12-23/list-filter-500.md', status: '已修复' })
     const updated = readFileSync(path.join(dir, '2026-12-23', 'list-filter-500.md'), 'utf8')

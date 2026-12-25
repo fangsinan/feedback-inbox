@@ -119,3 +119,25 @@ test('submits a new feedback', async () => {
   assert.deepEqual(view.refusals, [])
   await view.unmount()
 })
+
+test('prefills probe fields from the record on detail open', async () => {
+  const host = mockHost({
+    requests: {
+      'feedback.list': () => ({ items: [item], counts: { openBugs: 1, openTasks: 0, total: 1 } }),
+      'feedback.settings': () => ({ docsDir: '/tmp/feedback', webhookUrl: '', bot: 'bug修复', currentBot: 'bug修复', defaultHeaders: '' }),
+      'feedback.bots': () => ({ bots: ['bug修复'] }),
+      'feedback.read': () => ({
+        content: '# record\n',
+        probe: { method: 'GET', url: '/media/accounts/metric-catalog', headers: '', body: '{"page":1}' }
+      })
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.settled()
+  await view.press({ role: 'button', text: '详情' })
+  await view.settled()
+  assert.equal(view.valueOf({ label: 'URL' }), '/media/accounts/metric-catalog')
+  assert.equal(view.valueOf({ label: '请求参数（GET 会拼到 query）' }), '{"page":1}')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
