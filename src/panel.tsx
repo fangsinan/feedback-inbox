@@ -31,7 +31,7 @@ const TAGS = ['我的', '他人', '未知']
 
 const items = atom<FeedbackItem[] | null>(null)
 const counts = atom<FeedbackCounts | null>(null)
-const tab = atom<'list' | 'new' | 'settings'>('list')
+const tab = atom<'list' | 'new' | 'settings' | 'probe'>('list')
 const categoryFilter = atom('categoryFilter', 'all')
 const statusFilter = atom('statusFilter', 'all')
 const dateFilter = atom('dateFilter', 'all')
@@ -65,6 +65,14 @@ const settingsMessage = atom<string | null>(null)
 const savingSettings = atom(false)
 const workMessage = atom<string | null>(null)
 const working = atom(false)
+
+const probeMethod = atom<'GET' | 'POST'>('GET')
+const probeUrl = atom('probeUrl', '')
+const probeHeaders = atom('probeHeaders', '')
+const probeBody = atom('probeBody', '')
+const probeResult = atom<{ ok: boolean; status: number; statusText: string; durationMs: number; headers: Record<string, string>; body: string } | null>(null)
+const probeError = atom<string | null>(null)
+const probing = atom(false)
 
 async function refresh(): Promise<void> {
   const answer = await plugin.request('feedback.list', undefined)
@@ -118,7 +126,17 @@ function openDetail(item: FeedbackItem): void {
   set(detail, null)
   set(workMessage, null)
   void plugin.request('feedback.read', { id: item.id }).then((answer) => {
-    if (read(selectedId) === item.id) set(detail, answer.content)
+    if (read(selectedId) === item.id) {
+      set(detail, answer.content)
+      if (answer.probe) {
+        set(probeMethod, answer.probe.method === 'POST' ? 'POST' : 'GET')
+        set(probeUrl, answer.probe.url || '')
+        set(probeHeaders, answer.probe.headers || '')
+        set(probeBody, answer.probe.body || '')
+        set(probeResult, null)
+        set(probeError, null)
+      }
+    }
   })
 }
 
@@ -135,6 +153,30 @@ async function startWork(id: string, mode: 'repro' | 'fix'): Promise<void> {
     set(workMessage, `发送失败：${error instanceof Error ? error.message : String(error)}`)
   } finally {
     set(working, false)
+  }
+}
+
+async function sendProbe(): Promise<void> {
+  const url = read(probeUrl).trim()
+  if (!url) {
+    set(probeError, '请输入 URL')
+    return
+  }
+  set(probing, true)
+  set(probeError, null)
+  set(probeResult, null)
+  try {
+    const answer = await plugin.request('feedback.probe', {
+      method: read(probeMethod),
+      url,
+      headers: read(probeHeaders),
+      body: read(probeBody)
+    })
+    set(probeResult, answer)
+  } catch (error) {
+    set(probeError, error instanceof Error ? error.message : String(error))
+  } finally {
+    set(probing, false)
   }
 }
 
@@ -255,6 +297,73 @@ function statusTone(status: string) {
   return status === '已修复' ? ('success' as const) : status === '处理中' ? ('warning' as const) : ('neutral' as const)
 }
 
+function ProbeFields() {
+  const result = read(probeResult)
+  const pretty = (() => {
+    if (!result) return ''
+    try {
+      return JSON.stringify(JSON.parse(result.body), null, 2)
+    } catch {
+      return result.body
+    }
+  })()
+  return (
+    <Stack gap="sm">
+      <Stack gap="xs">
+        <Text size="xs" muted>请求方法</Text>
+        <Row gap="xs" wrap>
+          {(['GET', 'POST'] as const).map((m) => (
+            <Button
+              key={m}
+              size="xs"
+              variant={read(probeMethod) === m ? 'outline' : 'ghost'}
+              tone={read(probeMethod) === m ? 'accent' : undefined}
+              onPress={() => set(probeMethod, m)}
+            >
+              {m}
+            </Button>
+          ))}
+        </Row>
+      </Stack>
+      <Input label="URL" placeholder="https://api.example.com/items/list" value={read(probeUrl)} onChange={(v) => set(probeUrl, v)} />
+      <Textarea label="请求头（JSON，可选）" rows={2} placeholder='{"Authorization":"Bearer ..."}' value={read(probeHeaders)} onChange={(v) => set(probeHeaders, v)} />
+      {read(probeMethod) === 'POST' ? (
+        <Textarea label="请求体 / 参数" rows={3} placeholder='{"status":"open"}' value={read(probeBody)} onChange={(v) => set(probeBody, v)} />
+      ) : null}
+      <Row gap="xs" align="center">
+        <Button tone="accent" size="sm" icon="play" disabled={read(probing)} onPress={() => void sendProbe()}>
+          {read(probing) ? '请求中…' : '发送请求'}
+        </Button>
+      </Row>
+      {read(probeError) ? (
+        <Text size="xs" tone="danger">
+          {read(probeError)}
+        </Text>
+      ) : null}
+      {result ? (
+        <Stack gap="xs">
+          <Row gap="xs" wrap align="center">
+            <Badge tone={result.ok ? 'success' : 'danger'}>{`${result.status} ${result.statusText}`}</Badge>
+            <Text size="xs" muted>{`${result.durationMs} ms`}</Text>
+          </Row>
+          <Code block>{pretty || '（空响应）'}</Code>
+        </Stack>
+      ) : null}
+    </Stack>
+  )
+}
+
+function ProbeView() {
+  return (
+    <Stack gap="md">
+      <Text muted size="xs">
+        发送 GET / POST 请求查看测试结果；在反馈详情里会自动带入该条记录的接口与参数。
+      </Text>
+      <ProbeFields />
+    </Stack>
+  )
+}
+
 function DetailView({ item }: { item: FeedbackItem }) {
   const content = read(detail)
   const hasBot = botAvailable(read(settings), read(sBot))
@@ -305,6 +414,9 @@ function DetailView({ item }: { item: FeedbackItem }) {
           {read(workMessage)}
         </Text>
       ) : null}
+      <Separator />
+      <Text size="sm">接口测试</Text>
+      <ProbeFields />
       <Separator />
       {content === null ? (
         <Text muted size="xs">
@@ -683,13 +795,14 @@ export default function Panel() {
       <Tabs
         label="视图"
         value={current}
-        onChange={(value) => set(tab, value === 'new' ? 'new' : value === 'settings' ? 'settings' : 'list')}
+        onChange={(value) => set(tab, value === 'new' ? 'new' : value === 'probe' ? 'probe' : value === 'settings' ? 'settings' : 'list')}
       >
         <Tab value="list" label="列表" />
         <Tab value="new" label="提交反馈" />
+        <Tab value="probe" label="接口测试" />
         <Tab value="settings" label="设置" />
       </Tabs>
-      {current === 'list' ? <ListView /> : current === 'new' ? <NewView /> : <SettingsView />}
+      {current === 'list' ? <ListView /> : current === 'new' ? <NewView /> : current === 'probe' ? <ProbeView /> : <SettingsView />}
     </Stack>
   )
 }

@@ -154,6 +154,58 @@ function isDateDir(name: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(name)
 }
 
+
+type ProbeDraft = { method: 'GET' | 'POST'; url: string; headers: string; body: string }
+
+function cleanUrlToken(raw: string): string {
+  return raw.replace(/[\\`"'<>\]\[(){}，。；：、]/g, '').replace(/[.,;]+$/, '')
+}
+
+function extractProbe(content: string, id: string): ProbeDraft {
+  const methodField = field(content, '请求方法').toUpperCase()
+  const methodMatch = content.match(/\b(GET|POST)\b\s*`?(\/[A-Za-z0-9_\-./{}:]+)`?/i)
+  const method: 'GET' | 'POST' =
+    methodField === 'GET' || methodField === 'POST'
+      ? methodField
+      : methodMatch && methodMatch[1].toUpperCase() === 'GET'
+        ? 'GET'
+        : methodMatch && methodMatch[1].toUpperCase() === 'POST'
+          ? 'POST'
+          : 'GET'
+  const endpointField = field(content, '涉及接口') || field(content, 'URL') || field(content, 'url') || ''
+  const path = (methodMatch && methodMatch[2]) || (endpointField.match(/\/[A-Za-z0-9_\-./{}:]+/) || [''])[0]
+  const urlCandidates = Array.from(content.matchAll(/https?:\/\/[^\s`'"<>)\]，。]+/g)).map((m) => cleanUrlToken(m[0]))
+  let url = urlCandidates.find((u) => path && u.includes(path)) || urlCandidates[0] || ''
+  if (!url) {
+    const endpointUrl = endpointField.match(/https?:\/\/[^\s`'"<>)\]，。]+/)
+    if (endpointUrl) url = cleanUrlToken(endpointUrl[0])
+  }
+  if (!url && path) url = path
+  let body = ''
+  const jsonBlocks = Array.from(content.matchAll(/```json\s*([\s\S]*?)```/g))
+  for (const block of jsonBlocks.reverse()) {
+    try {
+      const parsed = JSON.parse(block[1]) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object') {
+        const candidate = parsed.params ?? parsed.body ?? parsed.data
+        if (candidate !== undefined && candidate !== null && candidate !== '') {
+          body = typeof candidate === 'string' ? candidate : JSON.stringify(candidate, null, 2)
+          break
+        }
+      }
+    } catch {
+      // ignore non-JSON blocks
+    }
+  }
+  if (!body) {
+    const section = content.match(/###\s*请求参数\s*\n+\`\`\`[^\n]*\n([\s\S]*?)\n\`\`\`/)
+    if (section) body = section[1].trim()
+  }
+  if (!url) url = id.replace(/\.md$/, '')
+  const headers = body ? '{"Content-Type":"application/json"}' : ''
+  return { method, url, headers, body }
+}
+
 async function scan(orca: OrcaWorkerApi): Promise<FeedbackItem[]> {
   const root = await docsDir(orca)
   if (!root) return []

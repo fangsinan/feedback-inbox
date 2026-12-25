@@ -40,7 +40,21 @@ declare module 'orca' {
       input: { category?: string; status?: string; query?: string } | undefined
       output: { items: FeedbackItem[]; counts: FeedbackCounts }
     }
-    'feedback.read': { input: { id: string }; output: { content: string } }
+    'feedback.read': {
+      input: { id: string }
+      output: { content: string; probe: { method: 'GET' | 'POST'; url: string; headers: string; body: string } }
+    }
+    'feedback.probe': {
+      input: { method: string; url: string; headers?: string; body?: string }
+      output: {
+        ok: boolean
+        status: number
+        statusText: string
+        durationMs: number
+        headers: Record<string, string>
+        body: string
+      }
+    }
     'feedback.setStatus': { input: { id: string; status: string }; output: { ok: true } }
     'feedback.submit': { input: FeedbackSubmitInput; output: { id: string } }
     'feedback.setStatusMany': { input: { ids: string[]; status: string }; output: { ok: true; updated: number } }
