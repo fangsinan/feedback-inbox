@@ -166,7 +166,7 @@ function cleanUrlToken(raw: string): string {
   return raw.replace(/[\\`"'<>\]\[(){}，。；：、]/g, '').replace(/[.,;]+$/, '')
 }
 
-function extractProbe(content: string, id: string): ProbeDraft {
+export function extractProbe(content: string, id: string): ProbeDraft {
   const methodField = field(content, '请求方法').toUpperCase()
   const methodMatch = content.match(/\b(GET|POST)\b\s*`?(\/[A-Za-z0-9_\-./{}:]+)`?/i)
   const method: 'GET' | 'POST' =
