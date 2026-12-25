@@ -376,9 +376,13 @@ function ProbeFields() {
           {read(presetMessage)}
         </Text>
       ) : null}
-      {read(probeMethod) === 'POST' ? (
-        <Textarea label="请求体 / 参数" rows={3} placeholder='{"status":"open"}' value={read(probeBody)} onChange={(v) => set(probeBody, v)} />
-      ) : null}
+      <Textarea
+        label={read(probeMethod) === 'GET' ? '请求参数（GET 会拼到 query）' : '请求体 / 参数'}
+        rows={3}
+        placeholder='{"status":"open"}'
+        value={read(probeBody)}
+        onChange={(v) => set(probeBody, v)}
+      />
       <Row gap="xs" align="center">
         <Button tone="accent" size="sm" icon="play" disabled={read(probing)} onPress={() => void sendProbe()}>
           {read(probing) ? '请求中…' : '发送请求'}

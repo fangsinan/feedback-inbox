@@ -177,16 +177,23 @@ function extractProbe(content: string, id: string): ProbeDraft {
         : methodMatch && methodMatch[1].toUpperCase() === 'POST'
           ? 'POST'
           : 'GET'
-  const endpointField = field(content, '涉及接口') || field(content, 'URL') || field(content, 'url') || ''
-  const path = (methodMatch && methodMatch[2]) || (endpointField.match(/\/[A-Za-z0-9_\-./{}:]+/) || [''])[0]
+  const urlField =
+    field(content, 'URL / 接口') ||
+    field(content, 'URL') ||
+    field(content, 'url') ||
+    field(content, '涉及接口') ||
+    ''
+  const path =
+    (methodMatch && methodMatch[2]) ||
+    (urlField.match(/\/[A-Za-z0-9_\-./{}:]+/) || [''])[0]
   const urlCandidates = Array.from(content.matchAll(/https?:\/\/[^\s`'"<>)\]，。]+/g)).map((m) => cleanUrlToken(m[0]))
-  let url = urlCandidates.find((u) => path && u.includes(path)) || urlCandidates[0] || ''
-  if (!url) {
-    const endpointUrl = endpointField.match(/https?:\/\/[^\s`'"<>)\]，。]+/)
-    if (endpointUrl) url = cleanUrlToken(endpointUrl[0])
-  }
+  let url = ''
+  const fieldUrl = urlField.match(/https?:\/\/[^\s`'"<>)\]，。]+/)
+  if (fieldUrl) url = cleanUrlToken(fieldUrl[0])
+  if (!url) url = urlCandidates.find((u) => path && u.includes(path)) || urlCandidates[0] || ''
   if (!url && path) url = path
   let body = ''
+  // 1) 反馈原文 JSON params/body/data
   const jsonBlocks = Array.from(content.matchAll(/```json\s*([\s\S]*?)```/g))
   for (const block of jsonBlocks.reverse()) {
     try {
@@ -195,22 +202,30 @@ function extractProbe(content: string, id: string): ProbeDraft {
         const candidate = parsed.params ?? parsed.body ?? parsed.data
         if (candidate !== undefined && candidate !== null && candidate !== '') {
           body = typeof candidate === 'string' ? candidate : JSON.stringify(candidate, null, 2)
-          break
+          if (body.trim() && body.trim() !== '{}') break
         }
       }
     } catch {
       // ignore non-JSON blocks
     }
   }
-  if (!body) {
-    const section = content.match(/###\s*请求参数\s*\n+\`\`\`[^\n]*\n([\s\S]*?)\n\`\`\`/)
-    if (section) body = section[1].trim()
+  // 2) 「### 请求参数」代码块或段落
+  if (!body || body.trim() === '{}') {
+    const section = content.match(/###\s*请求参数[^\n]*\n+\`\`\`[^\n]*\n([\s\S]*?)\n\`\`\`/)
+    if (section && section[1].trim()) body = section[1].trim()
+  }
+  // 3) 「- **请求参数**：...」行
+  if (!body || body.trim() === '{}') {
+    const inline = content.match(/^- \*\*请求参数\*\*[：:]\s*(.*)$/m)
+    if (inline) {
+      const raw = inline[1].trim().replace(/^`+|`+$/g, '')
+      if (raw && !/^(无|无参|none|-)$/i.test(raw)) body = raw
+    }
   }
   if (!url) url = id.replace(/\.md$/, '')
   const headers = body ? '{"Content-Type":"application/json"}' : ''
   return { method, url, headers, body }
 }
-
 async function scan(orca: OrcaWorkerApi): Promise<FeedbackItem[]> {
   const root = await docsDir(orca)
   if (!root) return []
