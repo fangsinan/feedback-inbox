@@ -64,10 +64,14 @@ declare module 'orca' {
       input: { id: string; mode: 'repro' | 'fix'; bot?: string }
       output: { chatId: string; message: string }
     }
-    'feedback.settings': { output: { docsDir: string; webhookUrl: string; bot: string; currentBot: string } }
+    'feedback.savePresetHeaders': {
+      input: { headers: string }
+      output: { defaultHeaders: string }
+    }
+    'feedback.settings': { output: { docsDir: string; webhookUrl: string; bot: string; currentBot: string; defaultHeaders: string } }
     'feedback.saveSettings': {
-      input: { docsDir?: string; webhookUrl?: string; bot?: string }
-      output: { docsDir: string; webhookUrl: string; bot: string; currentBot: string }
+      input: { docsDir?: string; webhookUrl?: string; bot?: string; defaultHeaders?: string }
+      output: { docsDir: string; webhookUrl: string; bot: string; currentBot: string; defaultHeaders: string }
     }
   }
   interface PluginPanelEvents {

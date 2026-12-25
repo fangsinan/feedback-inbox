@@ -57,10 +57,12 @@ const fEnv = atom('fEnv', '')
 const formMessage = atom<string | null>(null)
 const submitting = atom(false)
 
-const settings = atom<{ docsDir: string; webhookUrl: string; bot: string; currentBot: string } | null>(null)
+const settings = atom<{ docsDir: string; webhookUrl: string; bot: string; currentBot: string; defaultHeaders: string } | null>(null)
 const sDocsDir = atom('sDocsDir', '')
 const sWebhookUrl = atom('sWebhookUrl', '')
 const sBot = atom('sBot', '')
+const sDefaultHeaders = atom('sDefaultHeaders', '')
+const presetMessage = atom<string | null>(null)
 const settingsMessage = atom<string | null>(null)
 const savingSettings = atom(false)
 const workMessage = atom<string | null>(null)
@@ -87,6 +89,7 @@ async function loadSettings(): Promise<void> {
     set(sDocsDir, info.docsDir)
     set(sWebhookUrl, info.webhookUrl)
     set(sBot, info.bot || '')
+    set(sDefaultHeaders, info.defaultHeaders || '')
     if (!info.docsDir) set(tab, 'settings')
   } catch {
     // settings are optional for the list view
@@ -109,7 +112,8 @@ async function saveSettings(): Promise<void> {
     const saved = await plugin.request('feedback.saveSettings', {
       docsDir: read(sDocsDir),
       webhookUrl: read(sWebhookUrl),
-      bot: read(sBot)
+      bot: read(sBot),
+      defaultHeaders: read(sDefaultHeaders)
     })
     set(settings, saved)
     set(settingsMessage, '设置已保存')
@@ -156,6 +160,37 @@ async function startWork(id: string, mode: 'repro' | 'fix'): Promise<void> {
   }
 }
 
+function mergeHeaders(preset: string, current: string): string {
+  const merged: Record<string, string> = {}
+  const apply = (raw: string) => {
+    const text = raw.trim()
+    if (!text) return
+    try {
+      const parsed = JSON.parse(text)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) merged[k] = String(v)
+      }
+    } catch {
+      // leave to worker validation
+    }
+  }
+  apply(preset)
+  apply(current)
+  return Object.keys(merged).length > 0 ? JSON.stringify(merged, null, 2) : ''
+}
+
+async function savePresetHeaders(): Promise<void> {
+  try {
+    const answer = await plugin.request('feedback.savePresetHeaders', { headers: read(probeHeaders) })
+    set(sDefaultHeaders, answer.defaultHeaders)
+    const cur = read(settings)
+    if (cur) set(settings, { ...cur, defaultHeaders: answer.defaultHeaders })
+    set(presetMessage, read(probeHeaders).trim() ? '已保存为预设请求头（之后每次接口测试自动带上）' : '已清空预设请求头')
+  } catch (error) {
+    set(presetMessage, `保存失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 async function sendProbe(): Promise<void> {
   const url = read(probeUrl).trim()
   if (!url) {
@@ -166,10 +201,11 @@ async function sendProbe(): Promise<void> {
   set(probeError, null)
   set(probeResult, null)
   try {
+    const preset = read(settings)?.defaultHeaders ?? read(sDefaultHeaders)
     const answer = await plugin.request('feedback.probe', {
       method: read(probeMethod),
       url,
-      headers: read(probeHeaders),
+      headers: mergeHeaders(preset, read(probeHeaders)),
       body: read(probeBody)
     })
     set(probeResult, answer)
@@ -327,6 +363,19 @@ function ProbeFields() {
       </Stack>
       <Input label="URL" placeholder="https://api.example.com/items/list" value={read(probeUrl)} onChange={(v) => set(probeUrl, v)} />
       <Textarea label="请求头（JSON，可选）" rows={2} placeholder='{"Authorization":"Bearer ..."}' value={read(probeHeaders)} onChange={(v) => set(probeHeaders, v)} />
+      <Row gap="xs" wrap align="center">
+        <Button size="xs" variant="outline" onPress={() => void savePresetHeaders()}>
+          保存为预设请求头
+        </Button>
+        {read(settings)?.defaultHeaders ? (
+          <Badge tone="accent">已带预设请求头</Badge>
+        ) : null}
+      </Row>
+      {read(presetMessage) ? (
+        <Text size="xs" tone="accent">
+          {read(presetMessage)}
+        </Text>
+      ) : null}
       {read(probeMethod) === 'POST' ? (
         <Textarea label="请求体 / 参数" rows={3} placeholder='{"status":"open"}' value={read(probeBody)} onChange={(v) => set(probeBody, v)} />
       ) : null}
@@ -722,6 +771,13 @@ function SettingsView() {
         placeholder="可选：前端反馈 webhook 完整 URL"
         value={read(sWebhookUrl)}
         onChange={(v) => set(sWebhookUrl, v)}
+      />
+      <Textarea
+        label="预设请求头（JSON，接口测试自动带上）"
+        rows={2}
+        placeholder='{"Authorization":"Bearer ..."}'
+        value={read(sDefaultHeaders)}
+        onChange={(v) => set(sDefaultHeaders, v)}
       />
       <Stack gap="xs">
         <Text size="xs" muted>{`处理 Bot（可选，默认 = 当前 bot：${info?.currentBot || '当前 bot'}）`}</Text>

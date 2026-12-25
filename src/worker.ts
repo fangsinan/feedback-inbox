@@ -72,6 +72,11 @@ async function webhookUrl(orca: OrcaWorkerApi): Promise<string> {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+async function defaultHeadersSetting(orca: OrcaWorkerApi): Promise<string> {
+  const value = await orca.settings.get('defaultHeaders')
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 async function botSetting(orca: OrcaWorkerApi): Promise<string> {
   const value = await orca.settings.get('bot')
   return typeof value === 'string' ? value.trim() : ''
